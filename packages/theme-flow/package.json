@@ -1,8 +1,17 @@
 {
   "name": "theme-flow",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Light, dark and system theme for browser extensions and Tauri apps: no flash, follows the OS live, syncs across pages and windows.",
-  "keywords": ["theme", "dark-mode", "light-mode", "browser-extension", "tauri", "vue", "react"],
+  "keywords": [
+    "theme",
+    "dark-mode",
+    "color-scheme",
+    "prefers-color-scheme",
+    "chrome-extension",
+    "tauri",
+    "vue",
+    "react"
+  ],
   "license": "MIT",
   "author": "Abdellah (abdell1999)",
   "repository": {
@@ -12,20 +21,40 @@
   },
   "type": "module",
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./chrome": { "types": "./dist/chrome/index.d.ts", "import": "./dist/chrome/index.js" },
-    "./tauri": { "types": "./dist/tauri/index.d.ts", "import": "./dist/tauri/index.js" },
-    "./vue": { "types": "./dist/vue/index.d.ts", "import": "./dist/vue/index.js" },
-    "./react": { "types": "./dist/react/index.d.ts", "import": "./dist/react/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./chrome": {
+      "types": "./dist/chrome/index.d.ts",
+      "import": "./dist/chrome/index.js"
+    },
+    "./tauri": {
+      "types": "./dist/tauri/index.d.ts",
+      "import": "./dist/tauri/index.js"
+    },
+    "./vue": {
+      "types": "./dist/vue/index.d.ts",
+      "import": "./dist/vue/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
     "./package.json": "./package.json"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "browser-check": "node scripts/browser-check.mjs",
     "lint": "publint && attw --pack . --profile esm-only"
   },
   "peerDependencies": {
@@ -34,9 +63,15 @@
     "vue": "^3.4"
   },
   "peerDependenciesMeta": {
-    "@tauri-apps/api": { "optional": true },
-    "react": { "optional": true },
-    "vue": { "optional": true }
+    "@tauri-apps/api": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -46,6 +81,7 @@
     "@types/react-dom": "^19",
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
+    "playwright-core": "^1.66.0",
     "publint": "^0.3.25",
     "react": "^19",
     "react-dom": "^19",
