@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyTheme } from '../src/core/apply'
 import type { ResolvedTheme, ThemePreference, ThemeState } from '../src/core/types'
 
@@ -17,6 +17,7 @@ beforeEach(() => {
   document.head.innerHTML = ''
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
@@ -122,7 +123,16 @@ describe('applyTheme', () => {
     expect(document.head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#111')
   })
 
-  it('sin document no lanza', () => {
-    expect(() => applyTheme(st('dark'), {}, undefined as unknown as Document)).not.toThrow()
+  it('target función que devuelve un elemento recibe la clase', () => {
+    const el = document.createElement('section')
+    applyTheme(st('dark'), { target: () => el })
+    expect(el.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+  })
+
+  it('sin document global no lanza', () => {
+    vi.stubGlobal('document', undefined)
+    expect(typeof document).toBe('undefined')
+    expect(() => applyTheme(st('dark'))).not.toThrow()
   })
 })
