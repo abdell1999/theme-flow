@@ -89,8 +89,8 @@ On an extension page (`chrome-extension:`, `moz-extension:` or `safari-web-exten
 
 Things to know about the early copy:
 
-- It holds the last preference this page saw. If the extension storage has no valid value at startup (for example it was cleared), the page keeps the preference from the copy until the user picks one again.
-- While the page is open, if the stored value is cleared, the controller falls back to `default`.
+- It holds the last preference this page saw. If the extension storage has no valid value at startup (for example it was cleared while no page was open), the page keeps the preference from the copy until the user picks one again.
+- If the stored value is cleared while a page is open, that page falls back to `default` and writes `default` to the copy, so the next page opens with the same theme.
 - It is written every time the preference changes, here or in another page.
 - `localStorage` belongs to the extension page's origin. A content script running inside a web page does not see it, so the early copy does not help there.
 
@@ -115,7 +115,7 @@ await native.applied
 await getCurrentWindow().show()
 ```
 
-`applied` resolves once the first call has finished and never rejects. Errors go to `console.error`. `stop()` stops following the controller.
+`applied` resolves once the stored preference has been sent and never rejects. With an asynchronous storage it waits for the storage to answer, so the window does not open with the fallback theme. Errors go to `console.error`. `stop()` stops following the controller.
 
 Options: `tauriWindowTheme(controller, { window })`. `window` is any object with `setTheme(theme: 'light' | 'dark' | null): Promise<void>`. The default is the current Tauri window.
 
@@ -141,7 +141,7 @@ If the theme lives as one field of the app's settings, wrap that storage:
 ```ts
 import { createThemeController, fieldStorage } from 'theme-flow'
 
-// settings: { get(), set(obj), watch?(listener) }, any ThemeStorage<Record<string, unknown>>
+// settings: { get(), set(obj), watch?(listener) }, a ThemeStorage of your settings type (an interface works)
 const theme = createThemeController({
   storage: fieldStorage(settings, 'theme', { defaults: { language: 'en' } }),
 })
@@ -150,6 +150,7 @@ const theme = createThemeController({
 - `get` returns the field when it is a string, and `null` otherwise.
 - `set` keeps the other fields of the object. If the object does not exist yet, it is created from `defaults` plus the field. An existing object is never filled with defaults.
 - `watch` only fires when the field itself changes.
+- With a typed storage, the field name is checked against the settings type.
 
 ## Storages
 
@@ -187,6 +188,9 @@ createThemeController({
   apply: { target: () => document.querySelector('my-app') },
 })
 ```
+
+- A function `target` is evaluated on each state change. If the element appears later, create the controller once it is mounted (or destroy it and create a new one).
+- `colorScheme` and `themeColor` act on the document (`<html>` and `<head>`), so don't enable them in content scripts: they would change the host page.
 
 - A function replaces the built-in behavior:
 

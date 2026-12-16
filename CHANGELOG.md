@@ -10,5 +10,5 @@ First release.
 - `values` to keep strings already stored by the app.
 - `earlyCopy`: a synchronous copy of the preference in `localStorage`, on by default on extension pages with an asynchronous storage.
 - `theme-flow/chrome`: `extensionStorage` over `storage.local` or `storage.sync`, with `watch` across pages.
-- `theme-flow/tauri`: `tauriWindowTheme` sets the native window theme; `applied` resolves after the first call.
+- `theme-flow/tauri`: `tauriWindowTheme` sets the native window theme; `applied` resolves once the stored preference has been sent, waiting for an asynchronous storage.
 - `theme-flow/vue` and `theme-flow/react`: `useTheme`.
