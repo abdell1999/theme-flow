@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, effectScope } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createThemeController } from '../src/core/controller'
-import { useTheme } from '../src/vue'
+import { provideTheme, useTheme } from '../src/vue'
 
 const make = () => createThemeController({ apply: false, default: 'light', matchMedia: undefined })
 
@@ -72,5 +72,45 @@ describe('useTheme (Vue)', () => {
     expect(t.systemDark.value).toBe(false)
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
+  })
+
+  it('useTheme() reads the controller provided with provideTheme', async () => {
+    const c = make()
+    const C = defineComponent({
+      setup() {
+        const t = useTheme()
+        return () => h('span', t.resolved.value)
+      },
+    })
+    const wrapper = mount(C, { global: { plugins: [{ install: (app) => provideTheme(app, c) }] } })
+    expect(wrapper.text()).toBe('light')
+    await c.setPreference('dark')
+    await nextTick()
+    expect(wrapper.text()).toBe('dark')
+  })
+
+  it('useTheme() without a provided controller throws the documented message', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const C = defineComponent({
+      setup() {
+        useTheme()
+        return () => h('div')
+      },
+    })
+    expect(() => mount(C)).toThrow(
+      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().',
+    )
+    warn.mockRestore()
+  })
+
+  it('useTheme(controller) still works without provideTheme', () => {
+    const c = make()
+    const C = defineComponent({
+      setup() {
+        const t = useTheme(c)
+        return () => h('span', t.resolved.value)
+      },
+    })
+    expect(mount(C).text()).toBe('light')
   })
 })

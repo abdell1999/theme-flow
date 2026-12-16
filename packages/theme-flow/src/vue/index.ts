@@ -1,4 +1,14 @@
-import { computed, getCurrentScope, onScopeDispose, readonly, shallowRef, type Ref } from 'vue'
+import {
+  computed,
+  getCurrentScope,
+  inject,
+  onScopeDispose,
+  readonly,
+  shallowRef,
+  type App,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 import type { ThemeController } from '../core/controller'
 import type { ResolvedTheme, ThemePreference, ThemeState } from '../core/types'
 
@@ -11,12 +21,29 @@ export interface UseTheme {
   toggle: ThemeController['toggle']
 }
 
+export const THEME_KEY: InjectionKey<ThemeController> = Symbol('theme-flow')
+
+/** Makes `controller` available to `useTheme()` calls without an argument in the whole app. */
+export function provideTheme(app: App, controller: ThemeController): void {
+  app.provide(THEME_KEY, controller)
+}
+
 /**
  * Reactive view of a theme controller. Subscribes right away and unsubscribes when the current
  * component or effect scope is disposed; outside any scope the subscription lasts as long as the
- * controller.
+ * controller. Without an argument it uses the controller given to `provideTheme`.
  */
-export function useTheme(controller: ThemeController): UseTheme {
+export function useTheme(controller?: ThemeController): UseTheme {
+  const ctl = controller ?? inject(THEME_KEY, undefined)
+  if (!ctl) {
+    throw new Error(
+      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().',
+    )
+  }
+  return bind(ctl)
+}
+
+function bind(controller: ThemeController): UseTheme {
   const state = shallowRef<ThemeState>(controller.state)
   const unsubscribe = controller.subscribe(() => {
     // Read fresh: a re-entrant change can leave the argument stale.
