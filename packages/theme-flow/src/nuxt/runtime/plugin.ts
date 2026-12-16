@@ -12,7 +12,9 @@ export default defineNuxtPlugin({
     // Nuxt replaces import.meta.server at build time; elsewhere (tests) ssrContext tells.
     const server = typeof import.meta.server === 'boolean' ? import.meta.server : !!nuxtApp.ssrContext
     if (server) {
-      provideTheme(nuxtApp.vueApp, staticController(serverState(options.default)))
+      const controller = staticController(serverState(options.default))
+      provideTheme(nuxtApp.vueApp, controller)
+      nuxtApp.provide('theme', controller)
       return
     }
     const mode = (nuxtApp.$config.public.themeFlow as { controller?: string } | undefined)?.controller

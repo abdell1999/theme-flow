@@ -10,7 +10,7 @@ export interface ModuleOptions extends ThemeFlowModuleOptions {}
 
 declare module '#app' {
   interface NuxtApp {
-    /** Provided by the theme-flow runtime: the real controller (`useTheme()` wraps it during hydration). */
+    /** Provided by the theme-flow runtime: the real controller on the client (`useTheme()` wraps it during hydration), a static one with the default on the server. */
     $theme: ThemeController
   }
 }

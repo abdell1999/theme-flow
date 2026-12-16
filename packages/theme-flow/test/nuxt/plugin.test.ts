@@ -85,7 +85,10 @@ describe('nuxt runtime plugin', () => {
     await theme.toggle()
     expect(theme.resolved.value).toBe('dark')
     expect(localStorage.getItem('theme')).toBeNull()
-    expect(app.provide).not.toHaveBeenCalled()
+    // $theme is the same static controller useTheme() gets.
+    expect(app.provide).toHaveBeenCalledTimes(1)
+    expect(app.provide).toHaveBeenCalledWith('theme', app.provided())
+    expect(app.provided()?.state.resolved).toBe('dark')
   })
 
   it('client auto: provides a real controller over localStorage[key]', async () => {
