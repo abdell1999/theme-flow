@@ -8,6 +8,7 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "paths": { "theme-flow/vue": ["./src/vue/index.ts"] },
     "noEmit": true
   },
   "include": ["src", "test"]
