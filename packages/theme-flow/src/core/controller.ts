@@ -120,18 +120,22 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
 
   let state = make(initial, !!mql?.matches, readyNow)
 
-  const runApply = () => {
-    if (apply === false) return
-    if (typeof apply === 'function') apply(state)
-    else applyTheme(state, apply)
-  }
-
   const report = (fn: () => void) => {
     try {
       fn()
     } catch (err) {
       console.error(err)
     }
+  }
+
+  /** Applies the current state. A throwing `apply` is reported, never propagated. */
+  const runApply = () => {
+    if (apply === false) return
+    const current = state
+    report(() => {
+      if (typeof apply === 'function') apply(current)
+      else applyTheme(current, apply)
+    })
   }
 
   /** Moves to a new state if anything changed: apply, then notify. Returns whether it changed. */
@@ -173,8 +177,9 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
       const stop = storage.watch((raw) => {
         if (destroyed) return
         superseded = true
-        const pref = fromStored(raw, values) ?? fallback
-        if (commit({ preference: pref })) writeCopy(pref)
+        const stored = fromStored(raw, values)
+        commit({ preference: stored ?? fallback })
+        if (stored) writeCopy(stored)
       })
       if (typeof stop === 'function') cleanups.push(stop)
     } catch {
@@ -208,6 +213,7 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
   }
 
   const setPreference = async (pref: ThemePreference): Promise<void> => {
+    if (destroyed) return
     superseded = true
     commit({ preference: pref })
     writeCopy(pref)

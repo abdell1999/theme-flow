@@ -424,4 +424,66 @@ describe('createThemeController', () => {
     const s: ThemeState = c.state
     expect(s.ready).toBe(true)
   })
+
+  it('apply que lanza: no rompe la creación, commit ni el handler de media', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const media = fakeMedia(false)
+      const apply = vi.fn(() => {
+        throw new Error('apply boom')
+      })
+      const onChange = vi.fn()
+      const listener = vi.fn()
+      const storage = memoryStorage()
+      let c!: ReturnType<typeof createThemeController>
+      expect(() => {
+        c = createThemeController({ apply, onChange, matchMedia: media.fn, storage })
+      }).not.toThrow()
+      c.subscribe(listener)
+      await expect(c.setPreference('dark')).resolves.toBeUndefined()
+      expect(c.state.preference).toBe('dark')
+      expect(storage.get()).toBe('dark')
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(listener).toHaveBeenCalledTimes(1)
+      await c.setPreference('system')
+      expect(() => media.set(true)).not.toThrow()
+      expect(c.state.resolved).toBe('dark')
+      expect(listener).toHaveBeenCalledTimes(3)
+      expect(errors).toHaveBeenCalled()
+      c.destroy()
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('tras destroy, setPreference y toggle no hacen nada', async () => {
+    const set = vi.fn()
+    const apply = vi.fn()
+    const onChange = vi.fn()
+    const c = createThemeController({ storage: { get: () => null, set }, apply, onChange, earlyCopy: 'k' })
+    const listener = vi.fn()
+    c.subscribe(listener)
+    c.destroy()
+    apply.mockClear()
+    await expect(c.setPreference('dark')).resolves.toBeUndefined()
+    await expect(c.toggle()).resolves.toBeUndefined()
+    expect(c.state.preference).toBe('system')
+    expect(apply).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(listener).not.toHaveBeenCalled()
+    expect(set).not.toHaveBeenCalled()
+    expect(localStorage.getItem('k')).toBeNull()
+  })
+
+  it('watch escribe la copia con un valor válido aunque el estado no cambie', async () => {
+    const s = slowStorage('dark')
+    const c = createThemeController({ storage: s.storage, earlyCopy: 'k' })
+    s.respond()
+    await c.ready
+    localStorage.setItem('k', 'stale')
+    s.emit('dark')
+    expect(c.state.preference).toBe('dark')
+    expect(localStorage.getItem('k')).toBe('dark')
+    c.destroy()
+  })
 })
