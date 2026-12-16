@@ -13,7 +13,8 @@ export interface TauriWindowThemeOptions {
 /**
  * Keeps the native window theme (title bar, Mica) in step with the preference.
  * `system` becomes `null`, which hands the choice back to the OS.
- * `applied` resolves once the first call has finished and never rejects.
+ * `applied` resolves once the stored preference has been sent (with an asynchronous store,
+ * after it answers) and never rejects.
  */
 export function tauriWindowTheme(
   controller: ThemeController,
@@ -21,6 +22,7 @@ export function tauriWindowTheme(
 ): { applied: Promise<void>; stop(): void } {
   let stopped = false
   let running = false
+  let inFlight: Promise<void> = Promise.resolve()
   let lastSent: string | undefined
   let windowPromise: Promise<TauriThemeWindow | undefined> | undefined
 
@@ -38,9 +40,17 @@ export function tauriWindowTheme(
     return windowPromise
   }
 
-  /** Sends the latest preference, one call at a time; intermediate values are skipped. Never rejects. */
-  const pump = async (): Promise<void> => {
-    if (running) return
+  /**
+   * Sends the latest preference, one call at a time; intermediate values are skipped. Never rejects.
+   * While a run is in progress, returns that run's promise.
+   */
+  const pump = (): Promise<void> => {
+    if (running) return inFlight
+    inFlight = run()
+    return inFlight
+  }
+
+  const run = async (): Promise<void> => {
     running = true
     try {
       while (!stopped && controller.state.preference !== lastSent) {
@@ -69,7 +79,15 @@ export function tauriWindowTheme(
   const unsubscribe = controller.subscribe(() => {
     void pump()
   })
-  const applied = pump()
+  const applied = (async () => {
+    await pump()
+    try {
+      await controller.ready
+    } catch {
+      // ready never rejects; guard anyway
+    }
+    await pump()
+  })()
 
   return {
     applied,

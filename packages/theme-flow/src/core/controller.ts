@@ -138,8 +138,9 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
     })
   }
 
-  /** Moves to a new state if anything changed: apply, then notify. Returns whether it changed. */
+  /** Moves to a new state if anything changed: apply, then notify. Returns whether it changed. Does nothing once destroyed. */
   const commit = (patch: Partial<Pick<ThemeState, 'preference' | 'systemDark' | 'ready'>>): boolean => {
+    if (destroyed) return false
     const next = make(patch.preference ?? state.preference, patch.systemDark ?? state.systemDark, patch.ready ?? state.ready)
     if (sameState(next, state)) return false
     const previous = state
@@ -177,9 +178,10 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
       const stop = storage.watch((raw) => {
         if (destroyed) return
         superseded = true
-        const stored = fromStored(raw, values)
-        commit({ preference: stored ?? fallback })
-        if (stored) writeCopy(stored)
+        // A cleared or invalid value falls back to `default`, in the copy too.
+        const pref = fromStored(raw, values) ?? fallback
+        commit({ preference: pref })
+        writeCopy(pref)
       })
       if (typeof stop === 'function') cleanups.push(stop)
     } catch {

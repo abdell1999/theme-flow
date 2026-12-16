@@ -88,6 +88,19 @@ describe('fieldStorage', () => {
     base.set({ theme: 'light', other: 2 })
     expect(fn).toHaveBeenCalledWith('light')
   })
+  it('acepta un almacén tipado con interface y comprueba el nombre del campo', async () => {
+    interface UserSettings {
+      theme: string
+      enabled: boolean
+    }
+    const base = memoryStorage<UserSettings>({ theme: 'dark', enabled: true })
+    const s = fieldStorage(base, 'theme', { defaults: { enabled: false } })
+    expect(await s.get()).toBe('dark')
+    await s.set('light')
+    expect(base.get()).toEqual({ theme: 'light', enabled: true })
+    // @ts-expect-error 'them' no es un campo de UserSettings
+    fieldStorage(base, 'them')
+  })
   it('sin watch en el almacén base, no expone watch', () => {
     expect(fieldStorage({ get: () => null, set: () => {} }, 'theme').watch).toBeUndefined()
   })

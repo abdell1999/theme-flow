@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createThemeController, type ThemeController } from '../src/core/controller'
+import type { ThemeStorage } from '../src/core/types'
 import { tauriWindowTheme, type TauriThemeWindow } from '../src/tauri'
 
 function fakeMedia(initial: boolean) {
@@ -154,6 +155,22 @@ describe('tauriWindowTheme', () => {
     release()
     await applied
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('applied waits for an async store before resolving', async () => {
+    let answer!: (v: string | null) => void
+    const storage: ThemeStorage<string> = {
+      get: () => new Promise<string | null>((r) => (answer = r)),
+      set: async () => {},
+    }
+    const c = createThemeController({ apply: false, matchMedia: media.fn, storage })
+    const { win, calls } = fakeWindow(async (theme) => {
+      if (theme === null) setTimeout(() => answer('dark'), 0)
+    })
+    const { applied } = tauriWindowTheme(c, { window: win })
+    await applied
+    expect(calls).toEqual([null, 'dark'])
+    c.destroy()
   })
 
   it('applied resolves and logs once if refreshSystem throws', async () => {

@@ -475,6 +475,50 @@ describe('createThemeController', () => {
     expect(localStorage.getItem('k')).toBeNull()
   })
 
+  it('refreshSystem tras destroy no aplica ni avisa', () => {
+    const media = fakeMedia(false)
+    const apply = vi.fn()
+    const onChange = vi.fn()
+    const c = createThemeController({ matchMedia: media.fn, apply, onChange })
+    const listener = vi.fn()
+    c.subscribe(listener)
+    c.destroy()
+    apply.mockClear()
+    media.mql.matches = true
+    c.refreshSystem()
+    expect(c.state.systemDark).toBe(false)
+    expect(apply).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('watch con null o inválido vuelve a default y lo escribe en la copia', async () => {
+    const s = slowStorage('dark')
+    const c = createThemeController({ storage: s.storage, earlyCopy: 'k', default: 'light' })
+    s.respond()
+    await c.ready
+    expect(localStorage.getItem('k')).toBe('dark')
+    s.emit(null)
+    expect(c.state.preference).toBe('light')
+    expect(localStorage.getItem('k')).toBe('light')
+    s.emit('dark')
+    s.emit('nonsense')
+    expect(c.state.preference).toBe('light')
+    expect(localStorage.getItem('k')).toBe('light')
+    c.destroy()
+  })
+
+  it('almacén vacío al arrancar conserva la preferencia copiada', async () => {
+    localStorage.setItem('k', 'dark')
+    const s = slowStorage(null)
+    const c = createThemeController({ storage: s.storage, earlyCopy: 'k' })
+    s.respond()
+    await c.ready
+    expect(c.state.preference).toBe('dark')
+    expect(localStorage.getItem('k')).toBe('dark')
+    c.destroy()
+  })
+
   it('watch escribe la copia con un valor válido aunque el estado no cambie', async () => {
     const s = slowStorage('dark')
     const c = createThemeController({ storage: s.storage, earlyCopy: 'k' })

@@ -43,10 +43,11 @@ export function localStorageStorage(key: string): ThemeStorage<string> {
  * an existing object is never filled in with defaults, and `get()` and `watch` are unaffected.
  * `watch` only fires when the field itself changes.
  */
-export function fieldStorage(
-  storage: ThemeStorage<Record<string, unknown>>,
-  field: string,
-  options?: { defaults?: Record<string, unknown> },
+export function fieldStorage<S extends object = Record<string, unknown>>(
+  storage: ThemeStorage<S>,
+  // A store with no usable type (S inferred as `object`) accepts any field name.
+  field: object extends S ? string : keyof S & string,
+  options?: { defaults?: Partial<S> },
 ): ThemeStorage<string> {
   const pick = (obj: unknown): string | null => {
     const v = obj && typeof obj === 'object' ? (obj as Record<string, unknown>)[field] : null
@@ -64,7 +65,7 @@ export function fieldStorage(
       try {
         const current = await storage.get()
         const obj = current && typeof current === 'object' ? current : { ...options?.defaults }
-        await storage.set({ ...obj, [field]: value })
+        await storage.set({ ...obj, [field]: value } as S)
       } catch {
         // ignore
       }
