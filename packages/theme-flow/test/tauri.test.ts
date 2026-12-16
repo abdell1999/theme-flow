@@ -134,4 +134,36 @@ describe('tauriWindowTheme', () => {
     expect(calls).toEqual([null])
     expect(refresh).not.toHaveBeenCalled()
   })
+
+  it('stop() right after creation prevents the first setTheme', async () => {
+    const { win, calls } = fakeWindow()
+    const { applied, stop } = tauriWindowTheme(controller, { window: win })
+    stop()
+    await applied
+    expect(calls).toEqual([])
+  })
+
+  it('stop() during an in-flight setTheme(null) prevents refreshSystem', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { win, calls } = fakeWindow(() => gate)
+    const refresh = vi.spyOn(controller, 'refreshSystem')
+    const { applied, stop } = tauriWindowTheme(controller, { window: win })
+    await vi.waitFor(() => expect(calls).toEqual([null]))
+    stop()
+    release()
+    await applied
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('applied resolves and logs once if refreshSystem throws', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(controller, 'refreshSystem').mockImplementation(() => {
+      throw new Error('x')
+    })
+    const { win } = fakeWindow()
+    const { applied } = tauriWindowTheme(controller, { window: win })
+    await expect(applied).resolves.toBeUndefined()
+    expect(err).toHaveBeenCalledTimes(1)
+  })
 })

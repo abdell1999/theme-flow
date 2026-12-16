@@ -24,19 +24,21 @@ export function tauriWindowTheme(
   let lastSent: string | undefined
   let windowPromise: Promise<TauriThemeWindow | undefined> | undefined
 
-  const getWindow = (): Promise<TauriThemeWindow | undefined> => {
-    if (options.window) return Promise.resolve(options.window)
-    windowPromise ??= import('@tauri-apps/api/window').then(
-      (m) => m.getCurrentWindow() as TauriThemeWindow,
-      (err: unknown) => {
-        console.error('theme-flow: could not load the Tauri window', err)
+  const getWindow = async (): Promise<TauriThemeWindow | undefined> => {
+    if (options.window) return options.window
+    windowPromise ??= (async () => {
+      try {
+        const m = await import('@tauri-apps/api/window')
+        return m.getCurrentWindow() as TauriThemeWindow
+      } catch (err) {
+        console.error('theme-flow: could not get the Tauri window', err)
         return undefined
-      },
-    )
+      }
+    })()
     return windowPromise
   }
 
-  /** Sends the latest preference, one call at a time; intermediate values are skipped. */
+  /** Sends the latest preference, one call at a time; intermediate values are skipped. Never rejects. */
   const pump = async (): Promise<void> => {
     if (running) return
     running = true
@@ -44,9 +46,10 @@ export function tauriWindowTheme(
       while (!stopped && controller.state.preference !== lastSent) {
         const pref = controller.state.preference
         lastSent = pref
+        const win = await getWindow()
+        if (stopped) break
+        if (!win) continue
         try {
-          const win = await getWindow()
-          if (!win) continue
           await win.setTheme(pref === 'system' ? null : pref)
         } catch (err) {
           console.error('theme-flow: setTheme failed', err)
@@ -56,6 +59,8 @@ export function tauriWindowTheme(
           controller.refreshSystem()
         }
       }
+    } catch (err) {
+      console.error('theme-flow: unexpected error', err)
     } finally {
       running = false
     }
