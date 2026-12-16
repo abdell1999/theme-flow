@@ -17,7 +17,7 @@ ESM only. Node 20 or later for tooling. `vue` (3.4 or later), `react` (18 or lat
 | Import | What is in it |
 | --- | --- |
 | `theme-flow` | `createThemeController`, `applyTheme`, `memoryStorage`, `localStorageStorage`, `fieldStorage`, `resolveTheme`, `isExtensionPage` and the types |
-| `theme-flow/chrome` | `extensionStorage` |
+| `theme-flow/chrome` | `extensionStorage`, `isExtensionPage` |
 | `theme-flow/tauri` | `tauriWindowTheme` |
 | `theme-flow/vue` | `useTheme` for Vue |
 | `theme-flow/react` | `useTheme` for React |
@@ -90,6 +90,7 @@ On an extension page (`chrome-extension:`, `moz-extension:` or `safari-web-exten
 Things to know about the early copy:
 
 - It holds the last preference this page saw. If the extension storage has no valid value at startup (for example it was cleared), the page keeps the preference from the copy until the user picks one again.
+- While the page is open, if the stored value is cleared, the controller falls back to `default`.
 - It is written every time the preference changes, here or in another page.
 - `localStorage` belongs to the extension page's origin. A content script running inside a web page does not see it, so the early copy does not help there.
 
@@ -179,7 +180,7 @@ createThemeController({
 ```
 
 - `attribute` gets `light` or `dark`. With the preference `system` it gets the resolved value, or is removed if `attributeOnSystem` is `'remove'`.
-- `target` can be a function, which is useful for a shadow root:
+- `target` can be a function, which is useful for a custom element (the class goes on the host element):
 
 ```ts
 createThemeController({
@@ -201,6 +202,7 @@ createThemeController({
 
 ```vue
 <script setup lang="ts">
+import type { ThemePreference } from 'theme-flow'
 import { useTheme } from 'theme-flow/vue'
 import { theme } from './theme'
 
@@ -209,7 +211,7 @@ const { preference, resolved, ready, setPreference, toggle } = useTheme(theme)
 
 <template>
   <button :disabled="!ready" @click="toggle()">{{ resolved }}</button>
-  <select :value="preference" @change="setPreference(($event.target as HTMLSelectElement).value as any)">
+  <select :value="preference" @change="setPreference(($event.target as HTMLSelectElement).value as ThemePreference)">
     <option value="system">System</option>
     <option value="light">Light</option>
     <option value="dark">Dark</option>
