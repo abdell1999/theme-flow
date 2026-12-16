@@ -1,1 +1,76 @@
-export {}
+import type { ThemeController } from '../core/controller'
+
+/** The part of a Tauri window that theme-flow uses. */
+export interface TauriThemeWindow {
+  setTheme(theme: 'light' | 'dark' | null): Promise<void>
+}
+
+export interface TauriWindowThemeOptions {
+  /** Window to theme. Default: the current Tauri window. */
+  window?: TauriThemeWindow
+}
+
+/**
+ * Keeps the native window theme (title bar, Mica) in step with the preference.
+ * `system` becomes `null`, which hands the choice back to the OS.
+ * `applied` resolves once the first call has finished and never rejects.
+ */
+export function tauriWindowTheme(
+  controller: ThemeController,
+  options: TauriWindowThemeOptions = {},
+): { applied: Promise<void>; stop(): void } {
+  let stopped = false
+  let running = false
+  let lastSent: string | undefined
+  let windowPromise: Promise<TauriThemeWindow | undefined> | undefined
+
+  const getWindow = (): Promise<TauriThemeWindow | undefined> => {
+    if (options.window) return Promise.resolve(options.window)
+    windowPromise ??= import('@tauri-apps/api/window').then(
+      (m) => m.getCurrentWindow() as TauriThemeWindow,
+      (err: unknown) => {
+        console.error('theme-flow: could not load the Tauri window', err)
+        return undefined
+      },
+    )
+    return windowPromise
+  }
+
+  /** Sends the latest preference, one call at a time; intermediate values are skipped. */
+  const pump = async (): Promise<void> => {
+    if (running) return
+    running = true
+    try {
+      while (!stopped && controller.state.preference !== lastSent) {
+        const pref = controller.state.preference
+        lastSent = pref
+        try {
+          const win = await getWindow()
+          if (!win) continue
+          await win.setTheme(pref === 'system' ? null : pref)
+        } catch (err) {
+          console.error('theme-flow: setTheme failed', err)
+        }
+        // Back from a forced theme the webview only reports the OS theme once the override is gone.
+        if (!stopped && pref === 'system' && controller.state.preference === 'system') {
+          controller.refreshSystem()
+        }
+      }
+    } finally {
+      running = false
+    }
+  }
+
+  const unsubscribe = controller.subscribe(() => {
+    void pump()
+  })
+  const applied = pump()
+
+  return {
+    applied,
+    stop() {
+      stopped = true
+      unsubscribe()
+    },
+  }
+}
