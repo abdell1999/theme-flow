@@ -1,0 +1,18 @@
+{
+  "name": "theme-flow-workspace",
+  "private": true,
+  "packageManager": "pnpm@10.31.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "pnpm -C packages/theme-flow test",
+    "build": "pnpm -C packages/theme-flow build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -C packages/theme-flow lint"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

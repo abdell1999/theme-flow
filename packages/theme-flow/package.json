@@ -1,0 +1,57 @@
+{
+  "name": "theme-flow",
+  "version": "0.0.0",
+  "description": "Light, dark and system theme for browser extensions and Tauri apps: no flash, follows the OS live, syncs across pages and windows.",
+  "keywords": ["theme", "dark-mode", "light-mode", "browser-extension", "tauri", "vue", "react"],
+  "license": "MIT",
+  "author": "Abdellah (abdell1999)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdell1999/theme-flow.git",
+    "directory": "packages/theme-flow"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./chrome": { "types": "./dist/chrome/index.d.ts", "import": "./dist/chrome/index.js" },
+    "./tauri": { "types": "./dist/tauri/index.d.ts", "import": "./dist/tauri/index.js" },
+    "./vue": { "types": "./dist/vue/index.d.ts", "import": "./dist/vue/index.js" },
+    "./react": { "types": "./dist/react/index.d.ts", "import": "./dist/react/index.js" },
+    "./package.json": "./package.json"
+  },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "publint && attw --pack . --profile esm-only"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": ">=2",
+    "react": ">=18",
+    "vue": "^3.4"
+  },
+  "peerDependenciesMeta": {
+    "@tauri-apps/api": { "optional": true },
+    "react": { "optional": true },
+    "vue": { "optional": true }
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@tauri-apps/api": "^2",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
+    "publint": "^0.3.25",
+    "react": "^19",
+    "react-dom": "^19",
+    "tsup": "^9.0.0",
+    "typescript": "~5.8.3",
+    "vitest": "^4.1.12",
+    "vue": "^3.5"
+  }
+}
