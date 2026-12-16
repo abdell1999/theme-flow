@@ -150,7 +150,7 @@ const theme = createThemeController({
 - `get` returns the field when it is a string, and `null` otherwise.
 - `set` keeps the other fields of the object. If the object does not exist yet, it is created from `defaults` plus the field. An existing object is never filled with defaults.
 - `watch` only fires when the field itself changes.
-- With a typed storage, the field name is checked against the settings type.
+- With a typed storage, the field name is checked against the settings type (not when every property of the type is optional).
 
 ## Storages
 
