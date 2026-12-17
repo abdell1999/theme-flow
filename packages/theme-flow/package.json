@@ -1,13 +1,14 @@
 {
   "name": "theme-flow",
-  "version": "0.1.0",
-  "description": "Light, dark and system theme for browser extensions and Tauri apps: no flash, follows the OS live, syncs across pages and windows.",
+  "version": "0.2.0",
+  "description": "Light, dark and system theme for web pages, Nuxt apps, browser extensions and Tauri apps: no flash, follows the OS live, syncs across pages and windows.",
   "keywords": [
     "theme",
     "dark-mode",
     "color-scheme",
     "prefers-color-scheme",
     "chrome-extension",
+    "ssr",
     "tauri",
     "vue",
     "react",

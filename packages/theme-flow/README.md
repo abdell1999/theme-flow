@@ -1,10 +1,10 @@
 # theme-flow
 
-Light, dark and system theme for browser extensions and Tauri apps. The preference is stored, the page follows the OS live, and every open page or window stays in sync. No runtime dependencies.
+Light, dark and system theme for web pages, Nuxt apps, browser extensions and Tauri apps. The preference is stored, the page follows the OS live, and every open page or window stays in sync. No runtime dependencies.
 
 It covers the preference (`light`, `dark` or `system`), the resolved theme, the class or attribute on your page, `prefers-color-scheme` changes, storage in `localStorage`, extension storage or your own settings, and the native window theme in Tauri. It does not ship any CSS or design tokens. You decide what `dark` looks like.
 
-It works in a web page, an extension page (popup, options, side panel) and a Tauri window.
+It works in a web page (with an optional inline script that avoids the first-paint flash), a Nuxt app, an extension page (popup, options, side panel) and a Tauri window.
 
 ## Install
 
@@ -12,15 +12,17 @@ It works in a web page, an extension page (popup, options, side panel) and a Tau
 npm install theme-flow
 ```
 
-ESM only. Node 20 or later for tooling. `vue` (3.4 or later), `react` (18 or later) and `@tauri-apps/api` (2 or later) are optional peer dependencies, needed only for `theme-flow/vue`, `theme-flow/react` and `theme-flow/tauri`.
+ESM only. Node 20 or later for tooling. `vue` (3.4 or later), `react` (18 or later), `@tauri-apps/api` (2 or later) and `nuxt` (3 or 4) are optional peer dependencies, needed only for `theme-flow/vue`, `theme-flow/react`, `theme-flow/tauri` and `theme-flow/nuxt`.
 
 | Import | What is in it |
 | --- | --- |
-| `theme-flow` | `createThemeController`, `applyTheme`, `memoryStorage`, `localStorageStorage`, `fieldStorage`, `resolveTheme`, `isExtensionPage` and the types |
+| `theme-flow` | `createThemeController`, `applyTheme`, `themeScript`, `memoryStorage`, `localStorageStorage`, `fieldStorage`, `resolveTheme`, `isExtensionPage` and the types |
 | `theme-flow/chrome` | `extensionStorage`, `isExtensionPage` |
 | `theme-flow/tauri` | `tauriWindowTheme` |
-| `theme-flow/vue` | `useTheme` for Vue |
+| `theme-flow/vue` | `useTheme` and `provideTheme` for Vue |
 | `theme-flow/react` | `useTheme` for React |
+| `theme-flow/nuxt` | the Nuxt module |
+| `theme-flow/nuxt/runtime` | `themeFlowOptions` and `registerTheme`, for `controller: 'manual'` |
 
 ## Quick start
 
@@ -68,6 +70,44 @@ createThemeController({
 })
 ```
 
+## Web pages: `themeScript`
+
+The controller applies the theme when your module runs, which can be after the first paint. `themeScript` returns the source of a small inline script for `<head>` that applies the theme before the page paints, with the same result as `createThemeController({ storage: localStorageStorage(key), ... })`. It only reads `localStorage`, never writes to it and never throws in the page.
+
+```ts
+import { themeScript } from 'theme-flow'
+
+const script = themeScript({
+  key: 'theme',
+  default: 'system',                  // optional, default 'system'
+  values: { system: 'auto' },         // optional, same as the controller
+  apply: { darkClass: 'dark', colorScheme: true, themeColor: { light: '#ffffff', dark: '#111111' } },
+})
+```
+
+Put the result in an inline script in the `<head>`, before the stylesheets. In a plain `index.html`:
+
+```html
+<head>
+  <script>/* paste the output of themeScript(...) here, or inject it at build time */</script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+```
+
+With `@unhead/vue` (`useHead`):
+
+```ts
+useHead({ script: [{ key: 'theme-flow', innerHTML: themeScript({ key: 'theme' }), tagPriority: 'critical' }] })
+```
+
+Use the same `key`, `default`, `values` and `apply` options as the controller, and a controller over `localStorageStorage(key)`. The controller then takes over once your code runs.
+
+The options are the controller's own: `key`, `default`, `values` and `apply` (`darkClass`, `lightClass`, `attribute`, `attributeOnSystem`, `colorScheme`, `themeColor`). `apply.target` can only be `'html'`; anything else throws a `TypeError`.
+
+You don't need it when the theme is applied before the first paint anyway: a page rendered on the client after a blocking load, or an extension page (inline scripts are blocked by the default MV3 content security policy there).
+
+The script stays under about 1 KB with typical options. Very long keys, class names or colors make it larger.
+
 ## Extension (WXT or any MV3 extension)
 
 Extension storage is asynchronous, so the first answer arrives after the page has started. `earlyCopy` keeps a copy of the preference in `localStorage`, which can be read synchronously, so the page starts with the right theme.
@@ -96,7 +136,7 @@ Things to know about the early copy:
 
 ### MV3 note
 
-0.1.0 has no blocking script. The controller applies the theme when your module runs, so the first paint can happen before that if the script loads later. The early copy covers the wait for the extension storage, not the time before your module runs. Extension pages cannot use inline scripts under the default MV3 content security policy, so a blocking script would have to be a separate file; the library does not provide one yet.
+On extension pages the controller applies the theme when your module runs, so the first paint can happen before that if the script loads later. The early copy covers the wait for the extension storage, not the time before your module runs. Extension pages cannot use inline scripts under the default MV3 content security policy, so a blocking script would have to be a separate file; `themeScript` returns source for an inline script, so it does not fit there.
 
 ## Tauri
 
@@ -202,6 +242,71 @@ createThemeController({
 
 `applyTheme(state, options?, document?)` is exported if you want to call it yourself. A throwing `apply` or `onChange` is reported with `console.error` and does not break the controller.
 
+## Nuxt
+
+Add the module and describe the theme in `nuxt.config`. The module builds the inline script at build time and puts it first in `<head>`, so a prerendered page paints with the right theme.
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['theme-flow/nuxt'],
+  themeFlow: {
+    key: 'theme',                   // required: the localStorage key
+    default: 'system',              // optional
+    values: { system: 'auto' },     // optional
+    apply: { darkClass: 'dark', themeColor: { light: '#ffffff', dark: '#111111' } },
+    controller: 'auto',             // 'auto' (default) or 'manual'
+  },
+})
+```
+
+`themeFlow` takes the options of `themeScript` (`key`, `default`, `values`, `apply`) plus `controller`. `key` is required.
+
+In a component, `useTheme()` is auto-imported and needs no argument:
+
+```vue
+<script setup lang="ts">
+const { resolved, toggle } = useTheme()
+</script>
+
+<template>
+  <button @click="toggle()">{{ resolved }}</button>
+</template>
+```
+
+`nuxtApp.$theme` is the controller itself.
+
+### `controller: 'auto'`
+
+The module creates the controller over `localStorage[key]` on the client. Nothing else to write.
+
+### `controller: 'manual'`
+
+Use it when the preference lives somewhere else, for example in your own settings object. The module then creates no controller on the client, and your app must do it in a client-only plugin (`plugins/theme.client.ts`). Build the controller with `themeFlowOptions(nuxtApp)` so it matches the script, and hand it to `registerTheme`:
+
+```ts
+// plugins/theme.client.ts
+import { createThemeController } from 'theme-flow'
+import { themeFlowOptions, registerTheme } from 'theme-flow/nuxt/runtime'
+import { settingsStorage } from '~/utils/settings'
+
+export default defineNuxtPlugin((nuxtApp) => {
+  const { key, ...options } = themeFlowOptions(nuxtApp)
+  const controller = createThemeController({ ...options, storage: settingsStorage })
+  registerTheme(nuxtApp, controller)
+})
+```
+
+`themeFlowOptions(nuxtApp)` returns `{ key, default, values, apply }` from `runtimeConfig.public.themeFlow`. `registerTheme(nuxtApp, controller)` makes the controller what `useTheme()` returns and what `nuxtApp.$theme` is. The plugin must be client-only: the module already provides a static controller on the server.
+
+In manual mode the inline script still reads `localStorage[key]`, so the storage must keep the preference there too (for example with `earlyCopy`), or the script falls back to `default`.
+
+### SSR and prerender
+
+- On the server, `useTheme()` and `$theme` give a fixed state: the default preference, resolved with the system taken as light, `ready: false`, and setters that do nothing.
+- On a prerendered page, `useTheme()` keeps that state on the client until hydration ends, then follows the stored preference. This avoids hydration mismatches. The inline script has already put the right class on `<html>`, so the page does not flash.
+- The script is built at build time from `nuxt.config`. Runtime env overrides of `runtimeConfig.public.themeFlow` do not change it.
+
 ## Vue
 
 ```vue
@@ -227,6 +332,20 @@ const { preference, resolved, ready, setPreference, toggle } = useTheme(theme)
 
 `useTheme` is meant for the client. In SSR the scope may not be disposed, so the subscription would stay.
 
+To use it without passing the controller around, provide it once on the app and call `useTheme()` with no argument:
+
+```ts
+import { createApp } from 'vue'
+import { provideTheme } from 'theme-flow/vue'
+import { theme } from './theme'
+
+const app = createApp(App)
+provideTheme(app, theme)
+app.mount('#app')
+```
+
+`useTheme()` without an argument uses that controller and throws if none was provided. In Nuxt, the module does this for you.
+
 ## React
 
 ```tsx
@@ -241,9 +360,11 @@ export function ThemeButton() {
 
 It returns the state fields (`preference`, `resolved`, `systemDark`, `ready`) plus `setPreference` and `toggle`, and re-renders when the state changes. It uses `useSyncExternalStore`. It is meant for client-rendered apps: the server snapshot is the controller's own state, which can differ from the client's after hydration.
 
-## Limits in 0.1
+## Limits
 
-- No blocking script for the first paint (see the MV3 note).
+- The inline script only acts on `<html>`, with `target` `'html'` only. A controller can still use another target once the page runs.
+- There is no per-request SSR with the theme read from a cookie: the server always renders the default, and the inline script fixes `<html>` before the first paint.
+- Extension pages have no blocking script (see the MV3 note).
 - Content scripts running inside web pages do not share the extension page's `localStorage`, so the early copy does not apply to them.
 - The package does not ship CSS.
 
