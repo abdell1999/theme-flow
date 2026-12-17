@@ -98,7 +98,8 @@ describe('useTheme (Vue)', () => {
       },
     })
     expect(() => mount(C)).toThrow(
-      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().',
+      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().' +
+        ' If you did, useTheme() must be called inside setup() or app.runWithContext().',
     )
     warn.mockRestore()
   })

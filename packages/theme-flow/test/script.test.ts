@@ -103,7 +103,7 @@ describe('themeScript', () => {
     expect(cases).toBe(7 * 2 * 2 * 7 * 2)
   })
 
-  it('does nothing and does not throw when localStorage throws', () => {
+  it('does not throw and applies the default, like the controller, when localStorage throws', () => {
     stubSystem(true)
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')

@@ -29,9 +29,12 @@ export function themeFlowOptions(nuxtApp: { $config: { public: Record<string, un
 /**
  * Makes `controller` what `useTheme()` returns and `nuxtApp.$theme`. While a server-rendered page
  * hydrates, `useTheme()` keeps the server's state until `app:suspense:resolve`, so the HTML matches.
- * With `controller: 'manual'`, call it from a client plugin.
+ * With `controller: 'manual'`, call it from a client plugin; on the server it throws.
  */
 export function registerTheme(nuxtApp: NuxtAppLike, controller: ThemeController): void {
+  // Nuxt replaces import.meta.server at build time; elsewhere (tests) the lack of window tells.
+  const server = typeof import.meta.server === 'boolean' ? import.meta.server : typeof window === 'undefined'
+  if (server) throw new Error('theme-flow: registerTheme() must run on the client (use a plugins/*.client.ts file)')
   let provided = controller
   if (nuxtApp.isHydrating && nuxtApp.payload?.serverRendered) {
     const held = heldController(controller, serverState(themeFlowOptions(nuxtApp).default))

@@ -9,6 +9,8 @@ vi.mock('#app', () => ({
 }))
 
 import plugin from '../../src/nuxt/runtime/plugin'
+import { registerTheme } from '../../src/nuxt/runtime'
+import { createThemeController, memoryStorage } from '../../src'
 
 type Hook = () => unknown
 type PluginDef = { name: string; setup(app: unknown): void }
@@ -125,5 +127,21 @@ describe('nuxt runtime plugin', () => {
     const real = app.provide.mock.calls[0][1] as ThemeController
     expect(real.state.resolved).toBe('dark')
     expect(app.provided()).not.toBe(real)
+  })
+
+  it('registerTheme on the server throws a clear error instead of redefining $theme', () => {
+    const provide = vi.fn()
+    const vueApp = createApp(defineComponent({ render: () => h('div') }))
+    const nuxtApp = { vueApp, $config: { public: { themeFlow: { key: 'theme' } } }, hook: vi.fn(), provide }
+    const controller = createThemeController({ storage: memoryStorage() })
+    vi.stubGlobal('window', undefined)
+    expect(() => registerTheme(nuxtApp, controller)).toThrow(
+      new Error('theme-flow: registerTheme() must run on the client (use a plugins/*.client.ts file)'),
+    )
+    vi.unstubAllGlobals()
+    expect(provide).not.toHaveBeenCalled()
+    registerTheme(nuxtApp, controller)
+    expect(provide).toHaveBeenCalledWith('theme', controller)
+    controller.destroy()
   })
 })

@@ -1,4 +1,4 @@
-import { addImports, addPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addImports, addPlugin, addTypeTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
 // Types only; @nuxt/schema comes with nuxt and is declared as an optional peer for strict installs.
 import type { NuxtModule } from '@nuxt/schema'
 import type { ThemeController } from '../core/controller'
@@ -7,6 +7,13 @@ import type { ThemeFlowModuleOptions } from './options'
 
 /** Options under `themeFlow` in `nuxt.config`. */
 export interface ModuleOptions extends ThemeFlowModuleOptions {}
+
+/** Types the app sees (`.nuxt/types/theme-flow.d.ts`); the augmentation below only reaches the config program. */
+const typeTemplate = `import type { ThemeController } from 'theme-flow'
+declare module '#app' { interface NuxtApp { $theme: ThemeController } }
+declare module 'vue' { interface ComponentCustomProperties { $theme: ThemeController } }
+export {}
+`
 
 declare module '#app' {
   interface NuxtApp {
@@ -35,6 +42,8 @@ const nuxtModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     // Universal: on the server it provides a static controller with the default preference.
     addPlugin(resolve('./runtime/plugin'))
     addImports({ name: 'useTheme', from: 'theme-flow/vue' })
+    // module.d.ts is only loaded by the config program, so the app gets $theme from this template.
+    addTypeTemplate({ filename: 'types/theme-flow.d.ts', getContents: () => typeTemplate })
     // The runtime plugin imports #app, so Nuxt must transform it.
     const build = (nuxt.options.build ||= {} as typeof nuxt.options.build)
     build.transpile = [...(build.transpile ?? []), resolve('./runtime')]

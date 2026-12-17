@@ -37,7 +37,8 @@ export function useTheme(controller?: ThemeController): UseTheme {
   const ctl = controller ?? inject(THEME_KEY, undefined)
   if (!ctl) {
     throw new Error(
-      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().',
+      'theme-flow: no theme controller provided. Call provideTheme(app, controller) or pass one to useTheme().' +
+        ' If you did, useTheme() must be called inside setup() or app.runWithContext().',
     )
   }
   return bind(ctl)

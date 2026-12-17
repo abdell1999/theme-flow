@@ -4,6 +4,7 @@ import { themeScript } from '../../src/core/script'
 const kit = vi.hoisted(() => ({
   addPlugin: vi.fn(),
   addImports: vi.fn(),
+  addTypeTemplate: vi.fn(),
 }))
 
 vi.mock('@nuxt/kit', () => ({
@@ -11,6 +12,7 @@ vi.mock('@nuxt/kit', () => ({
   createResolver: () => ({ resolve: (p: string) => `/pkg/dist/nuxt/${p.replace('./', '')}` }),
   addPlugin: kit.addPlugin,
   addImports: kit.addImports,
+  addTypeTemplate: kit.addTypeTemplate,
 }))
 
 import module from '../../src/nuxt/module'
@@ -88,5 +90,18 @@ describe('nuxt module', () => {
     const nuxt = fakeNuxt({ vite: { optimizeDeps: { exclude: ['other'] } } })
     def.setup({ ...opts }, nuxt)
     expect(nuxt.options.vite.optimizeDeps?.exclude).toEqual(['other', 'theme-flow', 'theme-flow/vue'])
+  })
+
+  it('registers a type template that gives the app $theme on NuxtApp and in templates', () => {
+    def.setup({ ...opts }, fakeNuxt())
+    expect(kit.addTypeTemplate).toHaveBeenCalledTimes(1)
+    const template = kit.addTypeTemplate.mock.calls[0][0] as { filename: string; getContents(): string }
+    expect(template.filename).toBe('types/theme-flow.d.ts')
+    expect(template.getContents()).toBe(
+      "import type { ThemeController } from 'theme-flow'\n" +
+        "declare module '#app' { interface NuxtApp { $theme: ThemeController } }\n" +
+        "declare module 'vue' { interface ComponentCustomProperties { $theme: ThemeController } }\n" +
+        'export {}\n',
+    )
   })
 })

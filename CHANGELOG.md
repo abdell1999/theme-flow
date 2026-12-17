@@ -5,7 +5,7 @@
 Web pages and Nuxt.
 
 - `themeScript`: source of an inline `<head>` script that applies the theme before the first paint, from `key`, `default`, `values` and `apply` (`target` can only be `'html'`). Reads `localStorage`, never writes to it.
-- `theme-flow/nuxt`: Nuxt module configured under `themeFlow` in `nuxt.config`. It puts the script first in `<head>`, creates the controller (`controller: 'auto'`) and auto-imports `useTheme`. On the server `useTheme()` and `$theme` give a fixed state, and on a prerendered page the client keeps it until hydration ends.
+- `theme-flow/nuxt`: Nuxt module configured under `themeFlow` in `nuxt.config`. It puts the script first in `<head>`, creates the controller (`controller: 'auto'`) and auto-imports `useTheme`. On the server `useTheme()` and `$theme` give a fixed state, and on a server-rendered or prerendered page the client keeps it until hydration ends.
 - `theme-flow/nuxt/runtime`: `themeFlowOptions` and `registerTheme`, for `controller: 'manual'` from a client plugin.
 - `theme-flow/vue`: `provideTheme(app, controller)`, and `useTheme()` without an argument uses the provided controller.
 

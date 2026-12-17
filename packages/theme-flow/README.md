@@ -104,6 +104,8 @@ Use the same `key`, `default`, `values` and `apply` options as the controller, a
 
 The options are the controller's own: `key`, `default`, `values` and `apply` (`darkClass`, `lightClass`, `attribute`, `attributeOnSystem`, `colorScheme`, `themeColor`). `apply.target` can only be `'html'`; anything else throws a `TypeError`.
 
+If your page sends a strict content security policy, allow the inline script with its hash or `'unsafe-inline'`.
+
 You don't need it when the theme is applied before the first paint anyway: a page rendered on the client after a blocking load, or an extension page (inline scripts are blocked by the default MV3 content security policy there).
 
 The script stays under about 1 KB with typical options. Very long keys, class names or colors make it larger.
@@ -297,15 +299,17 @@ export default defineNuxtPlugin((nuxtApp) => {
 })
 ```
 
-`themeFlowOptions(nuxtApp)` returns `{ key, default, values, apply }` from `runtimeConfig.public.themeFlow`. `registerTheme(nuxtApp, controller)` makes the controller what `useTheme()` returns and what `nuxtApp.$theme` is. The plugin must be client-only: the module already provides a static controller on the server.
+`themeFlowOptions(nuxtApp)` returns `{ key, default, values, apply }` from `runtimeConfig.public.themeFlow`. `registerTheme(nuxtApp, controller)` makes the controller what `useTheme()` returns and what `nuxtApp.$theme` is. The plugin must be client-only: the module already provides a static controller on the server, and `registerTheme` throws if it runs there.
 
-In manual mode the inline script still reads `localStorage[key]`, so the storage must keep the preference there too (for example with `earlyCopy`), or the script falls back to `default`.
+In manual mode the inline script still reads `localStorage[key]` and matches it against the `values`-mapped strings. Your storage must therefore keep the stored value (the `values`-mapped string, not the raw preference) under `localStorage[key]` too, or the script falls back to `default`. `earlyCopy` writes the raw preference, so it only lines up with the script when you don't remap with `values`.
 
 ### SSR and prerender
 
 - On the server, `useTheme()` and `$theme` give a fixed state: the default preference, resolved with the system taken as light, `ready: false`, and setters that do nothing.
-- On a prerendered page, `useTheme()` keeps that state on the client until hydration ends, then follows the stored preference. This avoids hydration mismatches. The inline script has already put the right class on `<html>`, so the page does not flash.
+- On a server-rendered or prerendered page, `useTheme()` keeps that state on the client until hydration ends, then follows the stored preference. This avoids hydration mismatches. The inline script has already put the right class on `<html>`, so the page does not flash.
 - The script is built at build time from `nuxt.config`. Runtime env overrides of `runtimeConfig.public.themeFlow` do not change it.
+- The script is inline, so a strict content security policy must allow it with its hash or `'unsafe-inline'`.
+- With `themeColor`, remove any static `<meta name="theme-color">` from your own `app.head`, or the page ends up with two.
 
 ## Vue
 
@@ -344,7 +348,7 @@ provideTheme(app, theme)
 app.mount('#app')
 ```
 
-`useTheme()` without an argument uses that controller and throws if none was provided. In Nuxt, the module does this for you.
+`useTheme()` without an argument uses that controller and throws if none was provided. In Nuxt, the module does this for you. `THEME_KEY` is the injection key it uses, if you want `inject(THEME_KEY)` yourself.
 
 ## React
 
