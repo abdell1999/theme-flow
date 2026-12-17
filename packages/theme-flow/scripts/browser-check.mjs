@@ -1,5 +1,6 @@
 // Real-browser check: builds the package, serves it on 127.0.0.1 and drives the Chromium
-// installed by Playwright: live prefers-color-scheme, sync between two pages, the early copy and a custom element target.
+// installed by Playwright: live prefers-color-scheme, sync between two pages, the early copy, a custom element target,
+// the inline themeScript and the prerendered Nuxt example (examples/nuxt-app, generated here if it is missing).
 // Not part of `test`.
 // Usage: pnpm browser-check   (exit code 0 only if every check passed)
 // Chromium: CHROMIUM_PATH if set, otherwise the one Playwright installed (`npx playwright-core install chromium`).
@@ -8,11 +9,13 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = join(pkgDir, 'dist')
+const exampleDir = join(pkgDir, '..', '..', 'examples', 'nuxt-app')
+const exampleOut = join(exampleDir, '.output', 'public')
 
 const PAGE = `<!doctype html>
 <html><head><meta charset="utf-8"><title>theme-flow check</title></head>
@@ -41,11 +44,41 @@ window.controller = controller
 document.body.dataset.ready = '1'
 </script></body></html>`
 
-const MIME = { '.js': 'text/javascript; charset=utf-8', '.map': 'application/json', '.ts': 'text/plain' }
+// The inline themeScript in <head>; a module that waits 1 s. On DOMContentLoaded an inline listener records
+// the class and whether the module has finished.
+const scriptPage = (inline) => `<!doctype html>
+<html><head><meta charset="utf-8"><title>theme-flow inline script</title>
+<script>${inline}</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.body.dataset.darkAtDcl = String(document.documentElement.classList.contains('dark'))
+  document.body.dataset.moduleAtDcl = String(document.body.dataset.moduleRan === '1')
+})
+</script>
+<script type="module">
+await new Promise((resolve) => setTimeout(resolve, 1000))
+document.body.dataset.moduleRan = '1'
+document.body.dataset.ready = '1'
+</script></head><body></body></html>`
+
+const MIME = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.png': 'image/png',
+  '.txt': 'text/plain; charset=utf-8',
+  '.ts': 'text/plain',
+}
 
 // ---------------------------------------------------------------- server
 
 const sockets = new Set()
+let SCRIPT_PAGE = ''
 
 async function handle(req, res) {
   const path = new URL(req.url, 'http://127.0.0.1').pathname
@@ -56,6 +89,10 @@ async function handle(req, res) {
   if (path === '/early.html') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     return res.end(EARLY_PAGE)
+  }
+  if (path === '/script.html') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    return res.end(SCRIPT_PAGE)
   }
   if (path.startsWith('/dist/')) {
     const file = normalize(join(pkgDir, decodeURIComponent(path)))
@@ -73,9 +110,26 @@ async function handle(req, res) {
   res.end()
 }
 
-function startServer() {
+/** Static files of the generated Nuxt example; a directory serves its index.html. */
+async function handleExample(req, res) {
+  let path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname)
+  if (path.endsWith('/')) path += 'index.html'
+  const file = normalize(join(exampleOut, path))
+  if (!file.startsWith(exampleOut + sep)) { res.writeHead(403); return res.end() }
+  for (const candidate of [file, join(file, 'index.html')]) {
+    try {
+      const data = await readFile(candidate)
+      res.writeHead(200, { 'content-type': MIME[extname(candidate)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
+      return res.end(data)
+    } catch {}
+  }
+  res.writeHead(404)
+  res.end()
+}
+
+function startServer(handler = handle) {
   const server = createServer((req, res) => {
-    handle(req, res).catch((error) => {
+    handler(req, res).catch((error) => {
       console.error('server error', error)
       if (!res.headersSent) res.writeHead(500)
       res.end()
@@ -144,14 +198,42 @@ function findChromium() {
   return bundled && existsSync(bundled) ? bundled : null
 }
 
-/** Builds with the pnpm running this script when there is one, otherwise through npx. */
-function build() {
+/** Runs a pnpm command in `cwd` with the pnpm running this script when there is one, otherwise through npx. */
+function pnpm(args, cwd) {
   const pm = process.env.npm_execpath
   if (pm && /pnpm/i.test(pm)) {
-    if (/\.[cm]?js$/i.test(pm)) execFileSync(process.execPath, [pm, 'build'], { cwd: pkgDir, stdio: 'inherit' })
-    else execFileSync(pm, ['build'], { cwd: pkgDir, stdio: 'inherit', shell: true })
+    if (/\.[cm]?js$/i.test(pm)) execFileSync(process.execPath, [pm, ...args], { cwd, stdio: 'inherit' })
+    else execFileSync(pm, args, { cwd, stdio: 'inherit', shell: true })
   } else {
-    execSync('npx -y pnpm@10 build', { cwd: pkgDir, stdio: 'inherit', shell: true })
+    execSync(`npx -y pnpm@10 ${args.join(' ')}`, { cwd, stdio: 'inherit', shell: true })
+  }
+}
+
+const build = () => pnpm(['build'], pkgDir)
+
+/** Generates the Nuxt example (it uses the dist just built) when its output is missing. */
+function ensureExample() {
+  if (existsSync(join(exampleOut, 'index.html'))) return
+  console.log('Generating examples/nuxt-app...')
+  if (!existsSync(join(exampleDir, 'node_modules', 'nuxt'))) pnpm(['install'], join(pkgDir, '..', '..'))
+  pnpm(['generate'], exampleDir)
+}
+
+// Runs before any page script: records the <html> class in the first animation frame (before the first paint)
+// and every later change of it, so a missing class at first paint or a removal during hydration shows up.
+function recordHtmlClass() {
+  const log = (window.__htmlClass = { firstFrame: null, changes: [] })
+  requestAnimationFrame(() => { log.firstFrame = document.documentElement ? document.documentElement.className : null })
+  const watch = (el) => {
+    log.changes.push(el.className)
+    new MutationObserver(() => log.changes.push(el.className)).observe(el, { attributes: true, attributeFilter: ['class'] })
+  }
+  if (document.documentElement) watch(document.documentElement)
+  else {
+    const wait = new MutationObserver(() => {
+      if (document.documentElement) { wait.disconnect(); watch(document.documentElement) }
+    })
+    wait.observe(document, { childList: true })
   }
 }
 
@@ -163,11 +245,17 @@ async function main() {
   }
   console.log('Building...')
   build()
+  ensureExample()
+  const { themeScript } = await import(pathToFileURL(join(distDir, 'index.js')).href)
+  SCRIPT_PAGE = scriptPage(themeScript({ key: 'tf-script' }))
 
   let server
+  let exampleServer
   let browser
   try {
     server = await startServer()
+    exampleServer = await startServer(handleExample)
+    const exampleBase = `http://127.0.0.1:${exampleServer.address().port}`
     const base = `http://127.0.0.1:${server.address().port}`
     console.log(`Serving on ${base}, Chromium ${executablePath}`)
     browser = await chromium.launch({ executablePath, headless: true })
@@ -259,9 +347,61 @@ async function main() {
         await context.close()
       }
     })
+
+    await check('themeScript: dark stored, the class is on before a 1 s delayed module runs', async (note) => {
+      const context = await browser.newContext()
+      try {
+        await context.addInitScript(() => localStorage.setItem('tf-script', 'dark'))
+        const page = await context.newPage()
+        await page.emulateMedia({ colorScheme: 'light' })
+        await load(page, base + '/script.html')
+        const r = await page.evaluate(() => ({ dark: document.body.dataset.darkAtDcl, module: document.body.dataset.moduleAtDcl }))
+        if (r.module !== 'false') return `the module had already run at DOMContentLoaded (${r.module})`
+        if (r.dark !== 'true') return `no dark class at DOMContentLoaded (${r.dark})`
+        note('dark at DOMContentLoaded, module ran 1 s later')
+      } finally {
+        await context.close()
+      }
+    })
+
+    await check('nuxt prerendered: no flash and no hydration warnings', async (note) => {
+      const context = await browser.newContext()
+      try {
+        await context.addInitScript(() => localStorage.setItem('tf-demo', 'dark'))
+        await context.addInitScript(recordHtmlClass)
+        const page = await context.newPage()
+        const hydration = []
+        page.on('console', (msg) => { if (msg.text().includes('Hydration')) hydration.push(msg.text()) })
+        page.on('pageerror', (error) => hydration.push(`pageerror: ${error.message}`))
+        await page.emulateMedia({ colorScheme: 'light' })
+        await page.goto(exampleBase + '/')
+        try {
+          await page.waitForFunction(() => document.querySelector('#resolved')?.textContent?.trim() === 'dark', null, { timeout: 5000 })
+        } catch {}
+        // Give a late hydration warning time to show up.
+        await page.waitForTimeout(300)
+        const r = await page.evaluate(() => ({
+          firstFrame: window.__htmlClass.firstFrame,
+          changes: window.__htmlClass.changes,
+          resolved: document.querySelector('#resolved')?.textContent?.trim(),
+        }))
+        const classes = (c) => (c ?? '').split(/\s+/)
+        if (r.firstFrame === null) return 'no animation frame recorded'
+        if (!classes(r.firstFrame).includes('dark')) return `first frame <html class="${r.firstFrame}">`
+        const firstDark = r.changes.findIndex((c) => classes(c).includes('dark'))
+        const lost = r.changes.slice(firstDark).find((c) => !classes(c).includes('dark'))
+        if (lost !== undefined) return `the dark class was removed later: ${JSON.stringify(r.changes)}`
+        if (hydration.length) return `console: ${hydration.join(' | ')}`
+        if (r.resolved !== 'dark') return `#resolved says ${r.resolved}`
+        note(`dark from the first frame, ${r.changes.length} class changes, #resolved = dark`)
+      } finally {
+        await context.close()
+      }
+    })
   } finally {
     if (browser) await browser.close().catch((e) => console.error('closing browser:', e))
     if (server) await stopServer(server)
+    if (exampleServer) await stopServer(exampleServer)
   }
 
   const failed = results.filter((ok) => !ok).length

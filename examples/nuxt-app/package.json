@@ -1,0 +1,14 @@
+{
+  "name": "theme-flow-nuxt-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "dev": "nuxt dev"
+  },
+  "dependencies": {
+    "nuxt": "^4.7.1",
+    "theme-flow": "workspace:*"
+  }
+}
