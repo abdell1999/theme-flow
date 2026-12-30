@@ -39,6 +39,13 @@ describe('heldController', () => {
     expect(held.controller.state).toBe(server)
   })
 
+  it('forwards the toggle options', async () => {
+    const ctl = real()
+    const held = heldController(ctl, server)
+    await held.controller.toggle({ revertToSystem: true })
+    expect(ctl.state.preference).toBe('system')
+  })
+
   it('after release, follows the real controller', async () => {
     const ctl = real()
     await ctl.ready

@@ -9,7 +9,7 @@ import {
   type InjectionKey,
   type Ref,
 } from 'vue'
-import type { ThemeController } from '../core/controller'
+import type { ThemeController, ToggleOptions } from '../core/controller'
 import type { ResolvedTheme, ThemePreference, ThemeState } from '../core/types'
 
 export interface UseTheme {
@@ -60,6 +60,6 @@ function bind(controller: ThemeController): UseTheme {
     systemDark: readonly(computed(() => state.value.systemDark)),
     ready: readonly(computed(() => state.value.ready)),
     setPreference: (pref) => controller.setPreference(pref),
-    toggle: () => controller.toggle(),
+    toggle: (options?: ToggleOptions | Event) => controller.toggle(options as ToggleOptions),
   }
 }

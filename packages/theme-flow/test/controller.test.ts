@@ -296,6 +296,32 @@ describe('createThemeController', () => {
     expect(c.state.preference).toBe('dark')
   })
 
+  it('toggle con revertToSystem vuelve a system cuando el destino es el tema del sistema', async () => {
+    const media = fakeMedia(false)
+    const storage = memoryStorage()
+    const c = createThemeController({ matchMedia: media.fn, storage })
+    await c.toggle({ revertToSystem: true })
+    expect(c.state).toMatchObject({ preference: 'dark', resolved: 'dark' })
+    await c.toggle({ revertToSystem: true })
+    expect(c.state).toMatchObject({ preference: 'system', resolved: 'light' })
+    expect(storage.get()).toBe('system')
+  })
+
+  it('toggle con revertToSystem y un tema fijo contrario al sistema vuelve a system', async () => {
+    const media = fakeMedia(true)
+    const c = createThemeController({ matchMedia: media.fn, storage: memoryStorage('light') })
+    await c.toggle({ revertToSystem: true })
+    expect(c.state).toMatchObject({ preference: 'system', resolved: 'dark' })
+  })
+
+  it('toggle sirve como manejador de eventos: el evento se ignora', async () => {
+    const media = fakeMedia(false)
+    const c = createThemeController({ matchMedia: media.fn, storage: memoryStorage('dark') })
+    const handler: (e: MouseEvent) => void = c.toggle
+    handler(new MouseEvent('click'))
+    expect(c.state.preference).toBe('light')
+  })
+
   it('apply: false no toca el DOM', async () => {
     const c = createThemeController({ apply: false, default: 'dark' })
     expect(isDark()).toBe(false)

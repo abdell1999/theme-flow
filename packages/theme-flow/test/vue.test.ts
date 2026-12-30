@@ -39,6 +39,21 @@ describe('useTheme (Vue)', () => {
     expect(wrapper.text()).toBe('light/light')
   })
 
+  it('toggle pasa las opciones al controlador', async () => {
+    const controller = make()
+    await controller.setPreference('dark')
+    const C = defineComponent({
+      setup() {
+        const t = useTheme(controller)
+        return () => h('button', { onClick: () => void t.toggle({ revertToSystem: true }) }, t.preference.value)
+      },
+    })
+    const wrapper = mount(C)
+    await wrapper.trigger('click')
+    await nextTick()
+    expect(wrapper.text()).toBe('system')
+  })
+
   it('al desmontar se desuscribe', () => {
     const controller = make()
     const active = track(controller)

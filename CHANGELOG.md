@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- `toggle({ revertToSystem: true })` goes back to `system` when the new theme is the one the system prefers, so a two-state button does not stop following the system. Plain `toggle()` is unchanged, and it still works as an event handler.
+- README: `themeScript` under a strict content security policy, with a nonce or an external file.
+
 ## 0.2.0 - 2026-12-17
 
 Web pages and Nuxt.

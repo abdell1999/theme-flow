@@ -1,4 +1,4 @@
-import type { ThemeController } from '../../core/controller'
+import type { ThemeController, ToggleOptions } from '../../core/controller'
 import type { ThemePreference, ThemeState } from '../../core/types'
 import { resolveTheme } from '../../core/values'
 
@@ -51,7 +51,7 @@ export function heldController(real: ThemeController, held: ThemeState): { contr
       return real.ready
     },
     setPreference: (pref) => real.setPreference(pref),
-    toggle: () => real.toggle(),
+    toggle: (options?: ToggleOptions | Event) => real.toggle(options as ToggleOptions),
     refreshSystem: () => real.refreshSystem(),
     subscribe(listener) {
       listeners.add(listener)

@@ -43,6 +43,8 @@ By default the controller adds the class `dark` to `<html>` when the resolved th
 
 The preference is `light`, `dark` or `system`. With `system` the resolved theme follows `prefers-color-scheme` and changes live.
 
+`toggle()` always saves `light` or `dark`, so after two clicks the page no longer follows the system. For a button with only two states, `toggle({ revertToSystem: true })` saves `system` when the new theme is the one the system already prefers.
+
 ### State
 
 `controller.state` is a frozen object, replaced on every change:
@@ -104,7 +106,7 @@ Use the same `key`, `default`, `values` and `apply` options as the controller, a
 
 The options are the controller's own: `key`, `default`, `values` and `apply` (`darkClass`, `lightClass`, `attribute`, `attributeOnSystem`, `colorScheme`, `themeColor`). `apply.target` can only be `'html'`; anything else throws a `TypeError`.
 
-If your page sends a strict content security policy, allow the inline script with its hash or `'unsafe-inline'`.
+If your page sends a strict content security policy, allow the inline script with its hash or a nonce (`<script nonce="...">`, a new value in every response). With `script-src 'self'` and neither of them, write the output of `themeScript(...)` to a `.js` file at build time and load it in the `<head>` with `<script src="/theme-init.js"></script>`, without `defer` or `async`, so it still runs before the page paints.
 
 You don't need it when the theme is applied before the first paint anyway: a page rendered on the client after a blocking load, or an extension page (inline scripts are blocked by the default MV3 content security policy there).
 

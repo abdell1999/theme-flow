@@ -24,6 +24,11 @@ export interface ThemeControllerOptions {
   matchMedia?: (query: string) => MediaQueryList
 }
 
+export interface ToggleOptions {
+  /** Go back to `system` when the new theme is the one the system prefers. Default `false`. */
+  revertToSystem?: boolean
+}
+
 export interface ThemeController {
   /** Current state. A new frozen object on every change. */
   readonly state: ThemeState
@@ -31,7 +36,9 @@ export interface ThemeController {
   readonly ready: Promise<void>
   setPreference(pref: ThemePreference): Promise<void>
   /** Sets the opposite of the resolved theme. */
-  toggle(): Promise<void>
+  toggle(options?: ToggleOptions): Promise<void>
+  /** As an event handler (`@click="toggle"`): the event is ignored. */
+  toggle(event: Event): Promise<void>
   /** Reads `prefers-color-scheme` again. */
   refreshSystem(): void
   subscribe(listener: (state: ThemeState) => void): () => void
@@ -228,7 +235,11 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
     },
     ready,
     setPreference,
-    toggle: () => setPreference(state.resolved === 'dark' ? 'light' : 'dark'),
+    toggle(options?: ToggleOptions | Event) {
+      const next = state.resolved === 'dark' ? 'light' : 'dark'
+      const revert = !!options && 'revertToSystem' in options && options.revertToSystem === true
+      return setPreference(revert && next === (state.systemDark ? 'dark' : 'light') ? 'system' : next)
+    },
     refreshSystem() {
       if (mql) commit({ systemDark: !!mql.matches })
     },
