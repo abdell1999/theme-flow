@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 - 2026-12-31
 
 - `theme-flow/nuxt`: `key` is optional and defaults to `'theme-flow'`, so the module works right after `nuxt module add theme-flow`. An empty `key` still throws.
 - README: the one on GitHub is now the same as the package's, with the web page and Nuxt sections.
