@@ -248,14 +248,18 @@ createThemeController({
 
 ## Nuxt
 
-Add the module and describe the theme in `nuxt.config`. The module builds the inline script at build time and puts it first in `<head>`, so a prerendered page paints with the right theme.
+```sh
+npx nuxt module add theme-flow
+```
+
+That installs the package and adds `theme-flow/nuxt` to `modules`. It works with nothing else configured: the class `dark` goes on `<html>` when the theme is dark. The options go under `themeFlow` in `nuxt.config`. The module builds the inline script at build time and puts it first in `<head>`, so a prerendered page paints with the right theme.
 
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
   modules: ['theme-flow/nuxt'],
   themeFlow: {
-    key: 'theme',                   // required: the localStorage key
+    key: 'theme',                   // optional: the localStorage key, default 'theme-flow'
     default: 'system',              // optional
     values: { system: 'auto' },     // optional
     apply: { darkClass: 'dark', themeColor: { light: '#ffffff', dark: '#111111' } },
@@ -264,7 +268,7 @@ export default defineNuxtConfig({
 })
 ```
 
-`themeFlow` takes the options of `themeScript` (`key`, `default`, `values`, `apply`) plus `controller`. `key` is required.
+`themeFlow` takes the options of `themeScript` (`key`, `default`, `values`, `apply`) plus `controller`. All of them are optional. If your app already keeps the theme in `localStorage`, set `key` to that name.
 
 In a component, `useTheme()` is auto-imported and needs no argument:
 

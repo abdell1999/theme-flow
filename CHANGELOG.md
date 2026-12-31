@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `theme-flow/nuxt`: `key` is optional and defaults to `'theme-flow'`, so the module works right after `nuxt module add theme-flow`. An empty `key` still throws.
+- README: the one on GitHub is now the same as the package's, with the web page and Nuxt sections.
+
 ## 0.3.0 - 2026-12-30
 
 - `toggle({ revertToSystem: true })` goes back to `system` when the new theme is the one the system prefers, so a two-state button does not stop following the system. Plain `toggle()` is unchanged, and it still works as an event handler.

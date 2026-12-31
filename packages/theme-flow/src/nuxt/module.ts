@@ -24,11 +24,12 @@ declare module '#app' {
 
 const nuxtModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
   meta: { name: 'theme-flow', configKey: 'themeFlow' },
-  defaults: { controller: 'auto' },
+  defaults: { controller: 'auto', key: 'theme-flow' },
   setup(options, nuxt) {
-    if (!options.key) throw new Error('theme-flow: themeFlow.key is required in nuxt.config')
+    const { key } = options
+    if (!key) throw new Error('theme-flow: themeFlow.key cannot be empty in nuxt.config')
     // Throws a TypeError when apply.target is not 'html'.
-    const script = themeScript(options)
+    const script = themeScript({ ...options, key })
 
     const publicConfig = (nuxt.options.runtimeConfig.public ||= {})
     publicConfig.themeFlow = options

@@ -42,12 +42,21 @@ describe('nuxt module', () => {
 
   it('declares meta and defaults', () => {
     expect(def.meta).toEqual({ name: 'theme-flow', configKey: 'themeFlow' })
-    expect(def.defaults).toEqual({ controller: 'auto' })
+    expect(def.defaults).toEqual({ controller: 'auto', key: 'theme-flow' })
   })
 
-  it('throws without key', () => {
-    expect(() => def.setup({ controller: 'auto' }, fakeNuxt())).toThrow(
-      new Error('theme-flow: themeFlow.key is required in nuxt.config'),
+  it('works with nothing configured: the script and the app read the same key', () => {
+    const nuxt = fakeNuxt()
+    def.setup({ ...def.defaults }, nuxt)
+    expect(nuxt.options.app.head.script).toEqual([
+      { key: 'theme-flow', innerHTML: themeScript({ key: 'theme-flow' }), tagPriority: 'critical' },
+    ])
+    expect(nuxt.options.runtimeConfig.public).toEqual({ themeFlow: { controller: 'auto', key: 'theme-flow' } })
+  })
+
+  it('throws with an empty key', () => {
+    expect(() => def.setup({ controller: 'auto', key: '' }, fakeNuxt())).toThrow(
+      new Error('theme-flow: themeFlow.key cannot be empty in nuxt.config'),
     )
   })
 
